@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Flappy Emoji Bird</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(180deg, #87ceeb, #fdf6ff);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            height: 100vh;
+        }
+
+        h1 {
+            margin-top: 15px;
+            color: #333;
+        }
+
+        #gameContainer {
+            position: relative;
+            margin-top: 10px;
+        }
+
+        #gameCanvas {
+            background: linear-gradient(180deg, #b3e5fc, #e1f5fe);
+            border: 3px solid #555;
+            border-radius: 12px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.2);
+        }
+
+        #score {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            text-shadow: 1px 1px 2px rgba(255,255,255,0.8);
+        }
+
+        #message {
+            margin-top: 10px;
+            font-size: 16px;
+            color: #333;
+        }
+
+        #controls {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #444;
+        }
+
+        button {
+            margin-top: 8px;
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: none;
+            background-color: #ffb74d;
+            color: #333;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        button:hover {
+            background-color: #ffa726;
+        }
+    </style>
+</head>
+<body>
+    <h1>Flappy Emoji Bird 🐤</h1>
+
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="400" height="500"></canvas>
+        <div id="score">Score: 0</div>
+    </div>
+
+    <div id="message">Press SPACE or click to flap!</div>
+    <div id="controls">Avoid the pipes. Don’t hit the top or bottom. Good luck 😭</div>
+    <button id="restartBtn" style="display:none;">Restart Game</button>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const messageEl = document.getElementById('message');
+        const restartBtn = document.getElementById('restartBtn');
+
+        const birdEmoji = '🐤'; // your emoji bird
+        let birdX = 80;
+        let birdY = canvas.height / 2;
+        let birdRadius = 18;
+
+        let gravity = 0.4;
+        let velocity = 0;
+        let flapStrength = -7;
+
+        let pipes = [];
+        let pipeWidth = 60;
+        let pipeGap = 140;
+        let pipeSpeed = 2.5;
+
+        let score = 0;
+        let gameOver = false;
+        let started = false;
+
+        function resetGame() {
+            birdX = 80;
+            birdY = canvas.height / 2;
+            velocity = 0;
+            pipes = [];
+            score = 0;
+            gameOver = false;
+            started = false;
+            scoreEl.textContent = 'Score: 0';
+            messageEl.textContent = 'Press SPACE or click to flap!';
+            restartBtn.style.display = 'none';
+            spawnInitialPipes();
+            draw();
+        }
+
+        function spawnInitialPipes() {
+            pipes = [];
+            for (let i = 0; i < 3; i++) {
+                let x = 300 + i * 200;
+                addPipe(x);
+            }
+        }
+
+        function addPipe(x) {
+            const minHeight = 50;
+            const maxHeight = canvas.height - pipeGap - 80;
+            const topHeight = Math.floor(Math.random() * (maxHeight - minHeight + 1)) + minHeight;
+
+            pipes.push({
+                x: x,
+                topHeight: topHeight,
+                passed: false
+            });
+        }
+
+        function flap() {
+            if (!started && !gameOver) {
+                started = true;
+                messageEl.textContent = 'Go, little bird, go!';
+            }
+            if (!gameOver) {
+                velocity = flapStrength;
+            }
+        }
+
+        function update() {
+            if (!started || gameOver) return;
+
+            velocity += gravity;
+            birdY += velocity;
+
+            // Move pipes
+            for (let pipe of pipes) {
+                pipe.x -= pipeSpeed;
+            }
+
+            // Remove off-screen pipes and add new ones
+            if (pipes.length && pipes[0].x + pipeWidth < 0) {
+                pipes.shift();
+                addPipe(pipes[pipes.length - 1].x + 200);
+            }
+
+            // Collision with top/bottom
+            if (birdY - birdRadius <= 0 || birdY + birdRadius >= canvas.height) {
+                endGame();
+            }
+
+            // Collision with pipes + scoring
+            for (let pipe of pipes) {
+                // Pipe rectangles
+                const inPipeX = birdX + birdRadius > pipe.x && birdX - birdRadius < pipe.x + pipeWidth;
+                const inTopPipeY = birdY - birdRadius < pipe.topHeight;
+                const inBottomPipeY = birdY + birdRadius > pipe.topHeight + pipeGap;
+
+                if (inPipeX && (inTopPipeY || inBottomPipeY)) {
+                    endGame();
+                }
+
+                // Score when passing pipe
+                if (!pipe.passed && pipe.x + pipeWidth < birdX - birdRadius) {
+                    pipe.passed = true;
+                    score++;
+                    scoreEl.textContent = 'Score: ' + score;
+                    // fun: slightly change background tint as score increases
+                    document.body.style.background = score % 2 === 0
+                        ? 'linear-gradient(180deg, #ffecb3, #fdf6ff)'
+                        : 'linear-gradient(180deg, #87ceeb, #fdf6ff)';
+                }
+            }
+        }
+
+        function endGame() {
+            gameOver = true;
+            messageEl.textContent = 'Game over 😭 Final score: ' + score;
+            restartBtn.style.display = 'inline-block';
+        }
+
+        function drawBird() {
+            ctx.font = '28px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(birdEmoji, birdX, birdY + 2);
+        }
+
+        function drawPipes() {
+            for (let pipe of pipes) {
+                ctx.fillStyle = '#66bb6a';
+                // Top pipe
+                ctx.fillRect(pipe.x, 0, pipeWidth, pipe.topHeight);
+                // Bottom pipe
+                ctx.fillRect(pipe.x, pipe.topHeight + pipeGap, pipeWidth, canvas.height - (pipe.topHeight + pipeGap));
+
+                // Pipe edges
+                ctx.strokeStyle = '#2e7d32';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(pipe.x, 0, pipeWidth, pipe.topHeight);
+                ctx.strokeRect(pipe.x, pipe.topHeight + pipeGap, pipeWidth, canvas.height - (pipe.topHeight + pipeGap));
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawPipes();
+            drawBird();
+
+            requestAnimationFrame(draw);
+        }
+
+        function gameLoop() {
+            update();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Input
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                flap();
+            }
+        });
+
+        canvas.addEventListener('mousedown', flap);
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            flap();
+        });
+
+        restartBtn.addEventListener('click', resetGame);
+
+        // Init
+        spawnInitialPipes();
+        draw();
+        gameLoop();
+    </script>
+</body>
+</html>
